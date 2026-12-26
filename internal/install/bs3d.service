@@ -1,0 +1,47 @@
+# Written by `bs3d install`, which overwrites changes. Put your own in a drop-in (systemctl edit bs3d).
+[Unit]
+Description=Fan curve daemon for the Flydigi BS3 PRO laptop cooler
+Documentation=https://github.com/YukinaMochizuki/bs3d
+# The HID module must be loaded for DeviceAllow to know its device number.
+Wants=modprobe@hid.service
+After=modprobe@hid.service bluetooth.target
+# Never give up: a cooler nobody controls stays at whatever speed it has.
+StartLimitIntervalSec=0
+
+[Service]
+Type=notify
+ExecStart=/usr/local/bin/bs3d run -config /etc/bs3d/config.yaml
+Restart=always
+RestartSec=2
+WatchdogSec=30
+TimeoutStopSec=10
+
+# It runs as root so that no udev rule is needed for the cooler's device, and may do nothing root can do
+# beyond that: no capabilities, and no devices but HID and the GPU's.
+CapabilityBoundingSet=
+NoNewPrivileges=yes
+DevicePolicy=closed
+DeviceAllow=char-hidraw rw
+# NVIDIA's fixed device number: by name, it would not be found while the driver is not loaded.
+DeviceAllow=char-195 rw
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ProtectClock=yes
+ProtectControlGroups=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectProc=invisible
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+MemoryMax=256M
+
+[Install]
+WantedBy=multi-user.target

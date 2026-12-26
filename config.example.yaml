@@ -1,0 +1,74 @@
+# bs3d's configuration. Every key but `sources` may be left out; the values shown are the defaults, except
+# for `listen`, which has none. `bs3d check -config <file>` says whether a file is good.
+#
+# The curves here are only a shape to start from: measure your own machine before trusting them.
+
+# Address of the Prometheus metrics, at /metrics. Leave out for no metrics.
+listen: 127.0.0.1:9836
+
+# How often temperatures are read.
+interval: 2s
+
+# Pressing the button on the cooler wins over the curves for this long. A curve that asks for max_rpm, or
+# losing sight of a critical source or of all of them, takes control back early.
+manual_for: 2h
+
+# No speed outside these is ever asked for (the cooler itself takes 500-4000).
+min_rpm: 1000
+max_rpm: 4000
+
+# Changes smaller than this are not sent.
+hysteresis_rpm: 100
+
+# Temperatures are followed with a lag: time constants on the way up and on the way down.
+smoothing:
+  rise: 10s
+  fall: 60s
+
+# The least speed while something cannot be read: any source, or a critical one (or all of them). A source
+# that fails also keeps asking for the speed it asked for last.
+fault:
+  any_rpm: 2400
+  critical_rpm: 3200
+
+# Each source has its own curve; the one that asks for the most wins. Between two points the speed changes
+# linearly. Sensors are found by name, never by number.
+sources:
+  # A thermal zone, by the `type` in /sys/class/thermal/thermal_zone*/type.
+  - name: board
+    kind: thermal_zone
+    zone: acpitz
+    critical: true
+    curve:
+      - { temp: 40, rpm: 1000 }
+      - { temp: 50, rpm: 2500 }
+      - { temp: 60, rpm: 4000 }
+
+  # A hwmon sensor, by /sys/class/hwmon/hwmon*/name and temp*_label. The hottest match counts, so this is
+  # the hottest NVMe drive.
+  - name: nvme
+    kind: hwmon
+    chip: nvme
+    label: Composite
+    curve:
+      - { temp: 40, rpm: 1000 }
+      - { temp: 60, rpm: 2500 }
+      - { temp: 75, rpm: 4000 }
+
+  # An NVIDIA GPU, through nvidia-smi. While its driver is not loaded it is simply not there.
+  - name: gpu
+    kind: nvidia
+    curve:
+      - { temp: 40, rpm: 1000 }
+      - { temp: 60, rpm: 2500 }
+      - { temp: 85, rpm: 4000 }
+
+  # A CPU package jumps by tens of degrees in a second: `average` takes the mean of a window first.
+  - name: cpu
+    kind: hwmon
+    chip: coretemp
+    label: Package id 0
+    average: 60s
+    curve:
+      - { temp: 60, rpm: 1000 }
+      - { temp: 90, rpm: 3000 }
