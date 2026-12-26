@@ -1,0 +1,28 @@
+# Toolchain and tasks.
+
+[tools]
+go = "1.27.5"
+golangci-lint = "2.14.0"
+
+[tasks.build]
+description = "Build bin/bs3d for this machine"
+run = "CGO_ENABLED=0 go build -trimpath -o bin/bs3d ./cmd/bs3d"
+
+[tasks.lint]
+run = "golangci-lint run ./..."
+
+[tasks.fmt]
+description = "Rewrite files with the formatters golangci-lint checks"
+run = "golangci-lint fmt ./..."
+
+[tasks.test]
+description = "Unit tests"
+run = "go test -race ./..."
+
+[tasks."test:vm"]
+description = "The whole program against a simulated cooler, as root on a disposable systemd machine"
+run = """
+mkdir -p bin
+CGO_ENABLED=0 go build -o bin/ ./cmd/bs3d ./test/vm/coolersim
+sudo sh test/vm/run.sh bin
+"""
